@@ -1,0 +1,84 @@
+
+pdautomaton prueba {
+states q0,q1,q3;
+alphabet a,b;
+stack A,B,Z0;
+initial q0;
+stackinitial Z0;
+transition {
+       q0,a,(Z0)=q0,(A,Z0);
+               q0,a,(A)=q0,(A,A);
+               q0,b,(A)=q1,($);
+               q1,b,(A)=q1,($);
+    q1,$,(Z0)=q1,($);
+          }
+}
+
+
+
+automaton prueba {
+states q0,q1,q2,q3;
+alphabet a,b;
+initial q0;
+final q3;
+transition {
+    
+    q1,a=q1;
+    q1,b=q2;
+    q0,$=(q1,q3);
+    q2,$=q3;
+}
+}
+
+regexp r1 { (a b)* }
+regexp otro { ('h o l a') | $ }
+
+grammar gram {
+terminal a,b ;
+nonterminal A,C ;
+axiom A ;
+productions {
+    A := b b | a a | a b | a C b ;
+    C := a a | b b | $ ;
+}
+}
+
+
+recognize(exp1, a b $);
+recognize(myregex, x y z);
+
+
+aut123 = REtoFA(expreg);
+mi_FA = REtoFA(otraexp);
+
+
+gram_abc = FAtoRG(autX);
+gram_null = FAtoRG(automaton123);
+
+
+aut_result = intersection(autA, autB);
+inter_FA = intersection(FA1, FA2);
+
+
+inv_aut = inverse(autoriginal);
+flipped = inverse(aut123);
+
+
+nullable(grammar1);
+nullable(grammarX);
+
+
+print(grammar42);
+print(adasdadwdads);
+
+
+clean_gram = reminacc(gramatica);
+optimized = reminacc(gramatica2);
+
+
+epda_final = PDAtoEPDA(pda1);
+empty_stack = PDAtoEPDA(dadwdasdsa);
+
+
+visualrecognize(pdatest, ad a $);
+visualrecognize(epda, a b c);

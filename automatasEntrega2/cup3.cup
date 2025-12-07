@@ -1,0 +1,296 @@
+package cup;
+import java_cup.runtime.*;
+import java.io.*;
+
+/*
+ * Parser principal para el lenguaje de definición de expresiones regulares,
+ * gramáticas, autómatas finitos y autómatas de pila, con operaciones asociadas.
+ */
+parser code {:
+    public static void main(String[] args) throws Exception {
+        // Configuración inicial para leer el archivo de entrada
+        FileInputStream stream = new FileInputStream(args[0]);
+        Reader reader = new InputStreamReader(stream, "UTF-8");
+
+        // Mostrar contenido del archivo (para depuración)
+        System.out.println("=== Contenido del archivo ===");
+        BufferedReader br = new BufferedReader(reader);
+        String line;
+        while ((line = br.readLine()) != null) {
+            System.out.println("Línea leída: '" + line + "'");
+        }
+        br.close();
+
+        // Reiniciar el reader para el análisis sintáctico
+        reader = new InputStreamReader(new FileInputStream(args[0]), "UTF-8");
+
+        try {
+            System.out.println("\n=== Iniciando análisis ===");
+            new parser(new Yylex(reader)).parse();  // Ejecutar el parser
+            System.out.println("Análisis Correcto");
+        } catch (Exception e) {
+            System.out.println("ERROR en el análisis");
+            System.exit(1);
+        }
+    }
+:}
+
+/* ===================== SECCIÓN DE TERMINALES ===================== */
+
+// Palabras reservadas
+terminal REGEXP, RECOGNIZE, RETOFA, GRAMMAR, TERMINAL, NONTERMINAL, AXIOM;
+terminal PRODUCTIONS, NULLABLE, PRINT, REMINACC, AUTOMATON, STATES, ALPHABET;
+terminal INITIAL, FINAL, TRANSITION, FATORG, INTERSECTION, INVERSE, PDAUTOMATON;
+terminal STACK, STACKINITIAL, PDATOEPDA, VISUALRECOGNIZE;
+
+// Identificadores y símbolos
+terminal IDENTIFIER, SIMBOLALFABET;
+
+// Símbolos de agrupación
+terminal CORCHABR, CORCHCIE;  // Corchetes: [ ]
+terminal PARENABR, PARENCIE;  // Paréntesis: ( )
+terminal LLAVABR, LLAVCIE;    // Llaves: { }
+
+// Símbolos de puntuación y operadores
+terminal PUNTOCOMA, COMA, IGUAL, DOSPUNTOS;
+terminal BARRA, ASTERISCO, INTERROCIERRE, GUION;  // | * ? -
+terminal ARROBA, DOLAR, COMILLASIMPL;             // @ $ '
+
+/* ===================== SECCIÓN DE NO TERMINALES ===================== */
+
+// No terminales principales
+non terminal entrada, definiciones, definicion;
+
+// No terminales para expresiones regulares
+non terminal definicion_regexp, expresion, termino, factor, clase_caracteres;
+non terminal elementos_clase, simbolo, lista_simbolos;
+
+// No terminales para gramáticas
+non terminal definicion_grammar, lista_terminales, lista_no_terminales, axioma;
+non terminal producciones_lista, produccion, lista_lado_derecho, lado_derecho;
+non terminal lista_simbolos_rhs;
+
+// No terminales para autómatas finitos
+non terminal definicion_automaton, states, alphabet, initial, final_states;
+non terminal transition, transition_list, lista_destinos, destino;
+
+// No terminales para autómatas de pila (PDA)
+non terminal definicion_pdautomaton, definicion_pdautomaton_final;
+non terminal stack_alphabet, stack_initial, pda_transition_list, pda_transition;
+non terminal pda_input_symbol, pda_stack_symbol, pda_stack_replacement, variedad;
+
+// No terminales para operaciones
+non terminal recognize_op, retofa_op, fatorg_op, intersection_op, inverse_op;
+non terminal nullable_op, print_op, reminacc_op, pdatoepda_op, visualrecognize_op;
+non terminal lista_simbolos_entrada, variableDolar;
+
+/* ===================== PRECEDENCIA DE OPERADORES ===================== */
+precedence left BARRA;                     // Operador | (OR) tiene menor precedencia
+precedence left ASTERISCO, INTERROCIERRE;  // Operadores * (Kleene) y ? (opcional)
+
+/* ===================== REGLAS DE PRODUCCIÓN ===================== */
+
+/* ----- Estructura general del lenguaje ----- */
+entrada ::= definiciones;  // Un programa consiste en una serie de definiciones
+
+definiciones ::= definicion                // Una sola definición
+               | definiciones definicion;  // Múltiples definiciones recursivas
+
+definicion ::= definicion_regexp          // Definición de expresión regular
+             | definicion_grammar         // Definición de gramática
+             | definicion_automaton       // Definición de autómata finito
+             | definicion_pdautomaton     // Definición de autómata de pila
+             | recognize_op               // Operación de reconocimiento
+             | retofa_op                  // Conversión regex a autómata
+             | fatorg_op                  // Conversión autómata a gramática
+             | intersection_op            // Intersección de autómatas
+             | inverse_op                 // Inversión de autómata
+             | nullable_op                // Cálculo de símbolos anulables
+             | print_op                   // Impresión de estructuras
+             | reminacc_op                // Eliminación de inaccesibles
+             | pdatoepda_op               // Conversión PDA a EPDA
+             | visualrecognize_op;        // Reconocimiento visual
+
+/* ===================== SECCIÓN DE EXPRESIONES REGULARES ===================== */
+
+// Definición de una expresión regular con nombre
+definicion_regexp ::= REGEXP IDENTIFIER LLAVABR expresion LLAVCIE;
+
+// Jerarquía de expresiones regulares
+expresion ::= expresion BARRA expresion  // Alternancia: exp | exp
+            | expresion termino          // Concatenación: exp term
+            | termino;                   // Término simple
+
+termino ::= factor                      // Factor simple
+          | factor ASTERISCO            // Cerradura de Kleene: fact*
+          | factor INTERROCIERRE;       
+
+factor ::= simbolo                      // Símbolo básico
+         | PARENABR expresion PARENCIE  // Agrupación: (exp)
+         | clase_caracteres             // Clase de caracteres: [a-z]
+         | COMILLASIMPL lista_simbolos COMILLASIMPL;  // Cadena exacta: 'abc'
+
+// Clases de caracteres entre corchetes
+clase_caracteres ::= CORCHABR elementos_clase CORCHCIE;
+
+elementos_clase ::= simbolo GUION simbolo  // Rango: a-z
+                  | simbolo;                // Símbolo único: a
+
+// Definición de símbolos básicos
+simbolo ::= SIMBOLALFABET  // Carácter del alfabeto
+          | IDENTIFIER     // Identificador
+          | DOLAR          // Símbolo de cadena vacía ($)
+          | ARROBA;        // Símbolo especial (@)
+
+// Lista de símbolos entre comillas simples (para cadenas literales)
+lista_simbolos ::= SIMBOLALFABET
+                 | lista_simbolos SIMBOLALFABET;
+
+/* ===================== SECCIÓN DE GRAMÁTICAS ===================== */
+
+// Definición completa de una gramática
+definicion_grammar ::= GRAMMAR IDENTIFIER LLAVABR
+                         TERMINAL lista_terminales PUNTOCOMA
+                         NONTERMINAL lista_no_terminales PUNTOCOMA
+                         AXIOM axioma PUNTOCOMA
+                         PRODUCTIONS LLAVABR producciones_lista LLAVCIE
+                       LLAVCIE;
+
+// Listas de terminales y no terminales
+lista_terminales ::= simbolo
+                   | lista_terminales COMA simbolo;
+
+lista_no_terminales ::= simbolo
+                      | lista_no_terminales COMA simbolo;
+
+// Axioma de la gramática
+axioma ::= simbolo;
+
+// Producciones de la gramática
+producciones_lista ::= produccion
+                     | producciones_lista produccion;
+
+produccion ::= simbolo DOSPUNTOS IGUAL lista_lado_derecho PUNTOCOMA;
+
+lista_lado_derecho ::= lado_derecho
+                     | lista_lado_derecho BARRA lado_derecho;
+
+lado_derecho ::= lista_simbolos_rhs
+               | /* vacío */;  // Producción epsilon
+
+lista_simbolos_rhs ::= simbolo
+                     | lista_simbolos_rhs simbolo;
+
+/* ===================== SECCIÓN DE AUTÓMATAS FINITOS ===================== */
+
+// Definición completa de un autómata finito
+definicion_automaton ::= AUTOMATON IDENTIFIER LLAVABR
+                         STATES states PUNTOCOMA
+                         ALPHABET alphabet PUNTOCOMA
+                         INITIAL initial PUNTOCOMA
+                         FINAL final_states PUNTOCOMA
+                         TRANSITION LLAVABR transition_list LLAVCIE
+                       LLAVCIE;
+
+// Componentes del autómata
+states ::= IDENTIFIER
+         | states COMA IDENTIFIER;
+
+alphabet ::= SIMBOLALFABET
+           | alphabet COMA SIMBOLALFABET;
+
+initial ::= IDENTIFIER;
+
+final_states ::= IDENTIFIER
+               | final_states COMA IDENTIFIER;
+
+// Transiciones del autómata
+transition_list ::= transition
+                 | transition_list transition;
+
+transition ::= IDENTIFIER COMA SIMBOLALFABET IGUAL destino PUNTOCOMA
+            | IDENTIFIER COMA IDENTIFIER IGUAL destino PUNTOCOMA
+            | IDENTIFIER COMA DOLAR IGUAL destino PUNTOCOMA;
+
+destino ::= IDENTIFIER | PARENABR lista_destinos PARENCIE;
+
+lista_destinos ::= IDENTIFIER
+                | lista_destinos COMA IDENTIFIER;
+
+/* ===================== SECCIÓN DE AUTÓMATAS DE PILA (PDA) ===================== */
+
+// Definición completa de un autómata de pila
+definicion_pdautomaton ::= PDAUTOMATON IDENTIFIER LLAVABR
+                            STATES states PUNTOCOMA
+                            ALPHABET alphabet PUNTOCOMA
+                            STACK stack_alphabet PUNTOCOMA
+                            INITIAL initial PUNTOCOMA
+                            STACKINITIAL stack_initial PUNTOCOMA
+                            definicion_pdautomaton_final
+                            TRANSITION LLAVABR pda_transition_list LLAVCIE
+                          LLAVCIE;
+
+// Componentes específicos de PDA
+definicion_pdautomaton_final ::= FINAL final_states PUNTOCOMA
+                               | /* vacío */;
+
+stack_alphabet ::= variedad
+                 | stack_alphabet COMA variedad;
+
+variedad ::= SIMBOLALFABET | IDENTIFIER;
+
+stack_initial ::= variedad;
+
+// Transiciones de PDA
+pda_transition_list ::= pda_transition
+                      | pda_transition_list pda_transition;
+
+pda_transition ::= variedad COMA pda_input_symbol COMA PARENABR pda_stack_symbol PARENCIE
+                   IGUAL variedad COMA PARENABR pda_stack_replacement PARENCIE PUNTOCOMA;
+
+pda_input_symbol ::= SIMBOLALFABET | IDENTIFIER
+                   | DOLAR;
+
+pda_stack_symbol ::= SIMBOLALFABET | IDENTIFIER
+                   | DOLAR;
+
+pda_stack_replacement ::= DOLAR
+                        | variedad
+                        | pda_stack_replacement COMA variedad;
+
+/* ===================== SECCIÓN DE OPERACIONES ===================== */
+
+// Operación de reconocimiento de cadenas
+recognize_op ::= RECOGNIZE PARENABR variedad COMA lista_simbolos_entrada PARENCIE PUNTOCOMA;
+
+lista_simbolos_entrada ::= variableDolar
+                         | lista_simbolos_entrada variableDolar;
+
+variableDolar ::= SIMBOLALFABET | DOLAR | IDENTIFIER;
+
+// Conversión de expresión regular a autómata finito
+retofa_op ::= variedad IGUAL RETOFA PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Conversión de autómata finito a gramática regular
+fatorg_op ::= variedad IGUAL FATORG PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Intersección de autómatas
+intersection_op ::= variedad IGUAL INTERSECTION PARENABR variedad COMA variedad PARENCIE PUNTOCOMA;
+
+// Inversión de autómata
+inverse_op ::= variedad IGUAL INVERSE PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Cálculo de símbolos anulables en gramática
+nullable_op ::= NULLABLE PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Impresión de estructuras
+print_op ::= PRINT PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Eliminación de símbolos inaccesibles
+reminacc_op ::= variedad IGUAL REMINACC PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Conversión de PDA a EPDA (autómata de pila vacía)
+pdatoepda_op ::= variedad IGUAL PDATOEPDA PARENABR variedad PARENCIE PUNTOCOMA;
+
+// Reconocimiento visual con autómata de pila
+visualrecognize_op ::= VISUALRECOGNIZE PARENABR variedad COMA lista_simbolos_entrada PARENCIE PUNTOCOMA;

@@ -1,0 +1,15 @@
+regexp expresion{ (z z?) | 'h o l a' | (a a(b*)) | ([a-c]+) }
+recognize(expresion,a a b b a);
+automata=REtoFA(expresion);
+
+
+automaton automata{
+	states q0,q1;
+	alphabet a;
+	initial q0;
+	final q1;
+	transition{
+		q0,a=q1;
+	}
+}
+automata=intersection(automata1,automata2);
